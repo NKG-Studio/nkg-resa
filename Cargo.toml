@@ -1,0 +1,30 @@
+[package]
+name = "nkg-resa"
+version = "0.1.0"
+edition = "2024"
+description = "本地素材库与无限画布"
+repository = "https://github.com/NKG-Studio/nkg-resa"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+blake3 = "1"
+clap = { version = "4", features = ["derive", "env"] }
+directories = "6"
+getrandom = { version = "0.4", features = ["std"] }
+http-body-util = "0.1"
+open = { version = "5", features = ["shellexecute-on-windows"] }
+percent-encoding = "2"
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt", "signal", "sync"] }
+tokio-util = { version = "0.7", features = ["io"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

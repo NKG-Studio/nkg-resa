@@ -1,0 +1,7 @@
+{
+  "name": "nkg-resa",
+  "private": true,
+  "scripts": {"build": "esbuild ui/main.js --bundle --minify --outfile=ui/app.js"},
+  "dependencies": {"three": "^0.180.0", "lucide": "^0.544.0"},
+  "devDependencies": {"esbuild": "^0.25.10"}
+}

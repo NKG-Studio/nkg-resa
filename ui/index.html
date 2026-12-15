@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Resa · NKG Studio</title>
+  <link rel="icon" type="image/webp" href="logo.webp">
+  <style>
+    :root {
+      font: 14px/1.5 Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+      color: #f1f2f5; background: #16171b;
+      --muted: #a4a6af; --line: #ffffff16; --hover: #ffffff10;
+      --accent: #ff9965; --ink: #29170f; --danger: #ff8985;
+      --edge: 18px; --side: 282px; --gap: 10px;
+    }
+    * { box-sizing: border-box; }
+    body, h1, h2, p { margin: 0; }
+    body { overflow: hidden; user-select: none; }
+    button, input, textarea, a { color: inherit; font: inherit; }
+    button, a, input, textarea { background: none; border: 0; padding: 0; outline: none; }
+    button, a { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 9px; text-decoration: none; }
+    button, a, .tool { transition: background-color .14s, color .14s; }
+    button:hover, a:hover { background-color: var(--hover); }
+    button:disabled { opacity: .45; cursor: default; }
+    button:focus-visible, a:focus-visible, .field:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    svg { width: 18px; height: 18px; stroke-width: 1.75; flex-shrink: 0; }
+    input, textarea { width: 100%; min-width: 0; }
+    textarea { resize: none; }
+    input::placeholder, textarea::placeholder { color: #9698a3; }
+    [hidden] { display: none !important; }
+    * { scrollbar-width: thin; scrollbar-color: #ffffff30 transparent; }
+    .row { display: flex; align-items: center; gap: var(--gap); }
+    .grow { flex: 1; min-width: 0; }
+    .clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .glass {
+      background: #28292ee6; border: 1px solid #ffffff1c; border-radius: 18px;
+      box-shadow: 0 9px 35px #06060a38, inset 0 1px #ffffff08;
+    }
+    @supports (backdrop-filter: blur(1px)) {
+      .glass { background: #28292ec9; backdrop-filter: blur(26px) saturate(1.45); }
+    }
+    .tool { width: 34px; height: 34px; flex: none; color: #d3d5de; }
+    .tool:hover { color: white; }
+    .action { padding: 0 14px; height: 37px; font-weight: 500; font-size: 13px; }
+    .subtle { background-color: #ffffff0e; box-shadow: inset 0 0 0 1px #ffffff12; }
+    .subtle:hover { background-color: #ffffff19; }
+    .primary { background-color: var(--accent); color: var(--ink); }
+    .primary:hover { background-color: #ffaf85; color: var(--ink); }
+    .danger { color: var(--danger); }
+    .danger:hover { background: #fd737319; color: var(--danger); }
+    .divider { height: 21px; width: 1px; background: var(--line); margin: 0 4px; }
+
+    #canvas, #empty, #drop { position: fixed; inset: 0; }
+    #canvas {
+      overflow: clip; touch-action: none; cursor: default;
+      background-image: radial-gradient(circle, #ffffff29 .9px, transparent 1.15px);
+      background-size: 24px 24px;
+    }
+    #world { width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+    .card {
+      position: absolute; top: 0; left: 0; border-radius: 12px; background: #2c2d33;
+      box-shadow: 0 5px 18px #0003, 0 0 0 1px #ffffff17; cursor: grab;
+      container-type: inline-size;
+    }
+    .card.selected { z-index: 1; outline: var(--stroke, 2px) solid var(--accent); }
+    .card-head { gap: 7px; padding: 0 11px; height: 34px; font-size: 12px; font-weight: 500; }
+    .card-head svg { width: 15px; height: 15px; color: #babcc6; }
+    .card-head svg:last-child { opacity: .55; }
+    .picture { display: block; width: 100%; max-height: 120cqw; object-fit: contain; border-radius: 0 0 12px 12px; pointer-events: none; }
+    .preview { aspect-ratio: 4 / 3; position: relative; display: grid; place-items: center; border-radius: 0 0 12px 12px; background: radial-gradient(ellipse 65% 75% at 50% 40%, #555963, #24262d); }
+    .preview canvas { width: 100%; height: 100%; position: absolute; inset: 0; border-radius: inherit; cursor: grab; }
+    .preview svg { position: absolute; bottom: 10px; left: 10px; color: #ffffff88; pointer-events: none; }
+    .failure { font-size: 12px; padding: 16px 8px; color: #ffb9aa; text-align: center; overflow-wrap: anywhere; }
+    .note { background: #f5dfa9; color: #48351f; }
+    .note .card-head svg { color: #866743; }
+    .note .card-head { color: #795a34; border-bottom: 1px solid #643b1918; }
+    .note textarea { display: block; height: 55cqw; min-height: 94px; padding: 12px 15px; font-size: clamp(14px, 6cqw, 22px); line-height: 1.65; cursor: text; scrollbar-color: #61462147 transparent; }
+    .note textarea::placeholder { color: #967b50; }
+    .document { padding: 17px 0 20px; display: grid; justify-items: center; gap: 7px; color: #c1c9d9; font: 600 12px monospace; }
+    .document svg { width: 34px; height: 34px; stroke-width: 1.35; }
+    .resize { display: none; position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; cursor: nwse-resize; transform: translate(50%, 50%) scale(var(--inverse)); place-items: center; }
+    .selected .resize { display: grid; }
+    .resize::after { content: ''; width: 9px; height: 9px; border-radius: 3px; background: #ffdcc8; border: 2px solid #d76c36; }
+    #canvas.hand, #canvas.hand * { cursor: grab; }
+    #canvas.moving, #canvas.moving * { cursor: grabbing; }
+    #canvas.sizing, #canvas.sizing * { cursor: nwse-resize; }
+
+    #library, #inspector, .dock, #saveError, #toast { position: fixed; }
+    #library { left: var(--edge); top: var(--edge); width: var(--side); display: flex; flex-direction: column; bottom: var(--edge); overflow: hidden; }
+    #library.folded { width: auto; bottom: auto; border-radius: 14px; }
+    #library.folded > :not(header), #library.folded header span { display: none; }
+    #library.folded header { padding: 7px; gap: 6px; }
+    #library header { padding: 15px 13px 16px 18px; gap: 9px; }
+    .brand { width: 29px; height: 29px; }
+    #library header span { font-size: 20px; font-weight: 650; letter-spacing: -.8px; }
+    .field { background: #11121670; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); padding: 9px 11px; font-size: 13px; }
+    #searchBox { margin: 0 14px; color: var(--muted); gap: 8px; }
+    #search { color: white; }
+    #searchBox svg { width: 16px; }
+    kbd { border: 1px solid var(--line); padding: 0 4px; border-radius: 4px; font: 11px/18px system-ui; white-space: nowrap; }
+    #searchBox:focus-within kbd, #search:not(:placeholder-shown) + kbd { display: none; }
+    #types { display: flex; justify-content: space-between; gap: 2px; padding: 14px 14px 16px; border-bottom: 1px solid var(--line); }
+    #types button { flex: 1; color: var(--muted); height: 29px; border-radius: 7px; font-size: 13px; }
+    #types [aria-pressed=true] { background: #ffffff16; color: white; }
+    .list-head { padding: 13px 18px 8px; gap: 6px; }
+    #count { font-variant-numeric: tabular-nums; }
+    #assets { overflow-y: auto; padding: 0 9px 9px; }
+    .asset { text-align: left; width: 100%; padding: 8px; gap: 11px; justify-content: start; font-size: 13px; }
+    .asset span { display: block; }
+    .asset[aria-current=true] { background-color: #ff985d1c; box-shadow: inset 0 0 0 1px #ff985d40; color: #ffb18a; }
+    .asset .muted { margin-top: 2px; font-size: 11px; }
+    .thumb { width: 40px; height: 40px; border-radius: 8px; background: #b2c5e313; color: #bccde3; display: grid; place-items: center; flex-shrink: 0; }
+    img.thumb { object-fit: cover; }
+    .thumb.model { color: #b9b1fc; background: #ae92ff18; }
+    .thumb.note { color: #f3d396; background: #eec37815; }
+    #noResults { text-align: center; margin: 26px 0; }
+    #assets:has(+ #noResults:not([hidden])) { flex-grow: 0; }
+    #inspector { top: var(--edge); right: var(--edge); width: min(276px, calc(100% - 2 * var(--edge))); padding: 13px 15px 15px; }
+    #inspector.compact { width: auto; padding: 6px; border-radius: 14px; }
+    #inspector.compact > :not(header), #inspector.compact #kind { display: none; }
+    #inspector header { gap: 3px; }
+    #kind { font-weight: 600; }
+    #inspector label { display: block; margin: 12px 0 5px; }
+    #inspector textarea { display: block; height: min(148px, 24vh); line-height: 1.6; }
+    #extension { max-width: 36%; }
+    .dock { bottom: var(--edge); display: flex; align-items: center; padding: 6px; gap: 3px; border-radius: 15px; }
+    .dock .tool { height: 36px; width: 36px; }
+    #tools { left: 50%; transform: translateX(-50%); }
+    #tools [aria-pressed=true] { color: var(--accent); background: #ff985d22; }
+    #zoom { right: var(--edge); }
+    #scale { min-width: 51px; font-size: 12px; height: 36px; font-variant-numeric: tabular-nums; }
+    body:has(#library:not(.folded)) { --left: calc(var(--side) + var(--edge)); }
+    #empty { display: flex; align-items: center; justify-content: center; flex-direction: column; left: var(--left, 0px); pointer-events: none; padding-bottom: 52px; background: radial-gradient(ellipse 450px 300px at 50% 48%, #ff814709, transparent); }
+    #empty .row { pointer-events: auto; }
+    h1 { font-size: 21px; font-weight: 550; letter-spacing: .4px; margin: 25px 0 22px; }
+    .stack { position: relative; width: 158px; height: 91px; }
+    .stack i { display: grid; place-items: center; position: absolute; width: 74px; height: 85px; border-radius: 16px; box-shadow: 0 12px 28px #0004, inset 0 1px 1px #ffffff40; border: 1px solid #ffffff26; backdrop-filter: blur(12px); }
+    .stack i:first-child { background: #535765a6; color: #cbd4eb; transform: translateY(8px) rotate(-19deg); }
+    .stack i:nth-child(2) { background: #85664896; color: #ffe1a6; right: 0; transform: translateY(8px) rotate(19deg); }
+    .stack i:last-child { background: linear-gradient(135deg, #ffb18aca, #fa7c3ec9); color: #fff2e7; left: 42px; top: -6px; }
+    .stack svg { width: 34px; height: 34px; stroke-width: 1.45; }
+    #drop { display: grid; place-content: center; margin: var(--edge); border-radius: 20px; border: 2px dashed var(--accent); background: #1b1512cc; color: #ffc3a4; font-size: 19px; pointer-events: none; }
+    #saveError, #toast { left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; max-width: 90vw; font-size: 13px; overflow-wrap: anywhere; }
+    #saveError { top: var(--edge); background: #502d2c; color: #ffcac8; }
+    #toast { bottom: 90px; pointer-events: none; }
+    dialog { width: min(380px, 90vw); padding: 22px; color: inherit; }
+    dialog::backdrop { background: #06060989; }
+    h2 { font-weight: 550; font-size: 17px; }
+    dialog p { color: #c3c5cd; font-size: 13px; margin: 13px 0 23px; overflow-wrap: anywhere; }
+    dialog .row { justify-content: end; }
+    #remove { background: #fa8983; color: #310d0d; }
+    @media (max-width: 1020px) {
+      :root { --edge: 11px; }
+      #tools { left: calc(50% + var(--left, 0px) / 2); }
+      #library { bottom: 74px; max-width: calc(100% - 2 * var(--edge)); }
+      #zoom { bottom: 73px; }
+    }
+    @media (max-width: 680px) {
+      #tools { left: var(--edge); transform: none; }
+      #zoom { bottom: var(--edge); }
+      #empty { left: 0; }
+      .dock { gap: 1px; padding: 4px; }
+      .dock .tool { width: 32px; }
+      .dock .divider { margin: 0 1px; }
+      #scale { min-width: 43px; }
+    }
+    @media (max-width: 355px) { #zoom { bottom: 66px; } }
+    @media (max-height: 450px) { .stack { display: none; } #inspector { max-height: calc(100% - 90px); overflow-y: auto; } }
+  </style>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main id="canvas" aria-label="无限画布"><div id="world"></div></main>
+  <section id="empty" hidden>
+    <div aria-hidden="true" class="stack"><i data-icon="image"></i><i data-icon="note"></i><i data-icon="model"></i></div>
+    <h1>拖放素材到画布</h1>
+    <div class="row">
+      <button class="action primary" data-import data-icon="upload">导入素材</button>
+      <button class="action subtle" data-new data-icon="note">新建便签</button>
+    </div>
+  </section>
+  <aside id="library" class="glass" aria-label="素材库">
+    <header class="row">
+      <img class="brand" src="logo.webp" alt="NKG Studio">
+      <span class="grow">Resa</span>
+      <button id="fold" class="tool" title="切换素材库" aria-controls="assets" aria-expanded="true" data-icon="panel"></button>
+    </header>
+    <label class="field row" id="searchBox" data-icon="search">
+      <input id="search" type="search" placeholder="搜索素材" aria-label="搜索素材" autocomplete="off" spellcheck="false"><kbd>Ctrl K</kbd>
+    </label>
+    <nav id="types" aria-label="类型筛选">
+      <button aria-pressed="true" data-kind="">全部</button><button data-kind="image">图片</button><button data-kind="model">模型</button><button data-kind="note">便签</button><button data-kind="file">文件</button>
+    </nav>
+    <div class="list-head row muted">素材库 <span id="count"></span></div>
+    <div id="assets" class="grow"></div>
+    <p id="noResults" class="muted" hidden>未找到素材</p>
+  </aside>
+  <aside id="inspector" class="glass" aria-label="素材属性" hidden>
+    <header class="row">
+      <span id="kind" class="grow"></span>
+      <a id="download" class="tool" title="下载原文件" data-icon="download" download></a>
+      <button class="tool danger" id="delete" title="删除素材" data-icon="trash"></button>
+      <div class="divider"></div>
+      <button id="details" class="tool" title="显示或收起属性" aria-expanded="true" data-icon="details"></button>
+    </header>
+    <label class="muted" for="name">名称</label>
+    <div class="field row"><input id="name" autocomplete="off" required><span class="muted clip" id="extension"></span></div>
+    <label class="muted" id="description" for="text">备注</label>
+    <textarea id="text" class="field" placeholder="添加备注或关键词"></textarea>
+  </aside>
+  <nav id="tools" class="glass dock" aria-label="画布工具">
+    <button class="tool" id="select" title="选择 (V)" aria-pressed="true" data-icon="select"></button>
+    <button class="tool" id="hand" title="平移 (H / 空格)" aria-pressed="false" data-icon="hand"></button>
+    <div class="divider"></div>
+    <button class="tool" data-new title="新建便签 (N)" data-icon="note"></button>
+    <button class="tool primary" data-import title="导入素材" data-icon="plus"></button>
+  </nav>
+  <nav id="zoom" class="glass dock" aria-label="画布缩放">
+    <button class="tool" id="out" title="缩小" data-icon="minus"></button>
+    <button id="scale" title="恢复 100%">100%</button>
+    <button class="tool" id="in" title="放大" data-icon="plus"></button>
+    <div class="divider"></div>
+    <button class="tool" id="fit" title="适应全部 (Ctrl+0)" data-icon="fit"></button>
+  </nav>
+  <input id="files" type="file" multiple hidden>
+  <div id="drop" hidden>松开以导入素材</div>
+  <button id="saveError" hidden></button>
+  <div class="glass" role="status" id="toast" hidden></div>
+  <dialog id="confirmation" class="glass" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">删除素材？</h2>
+    <p><span id="removeName"></span> 将从素材库和画布中删除，无法撤销。</p>
+    <form class="row" method="dialog">
+      <button class="action subtle" value="cancel" autofocus>取消</button>
+      <button class="action" value="delete" id="remove">删除</button>
+    </form>
+  </dialog>
+</body>
+</html>
