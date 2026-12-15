@@ -1,11 +1,15 @@
-mod library;
-mod server;
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
-use std::{error::Error, io, path::PathBuf, process::ExitCode};
+mod desktop;
+mod library;
+mod mcp;
+mod model;
+mod pictures;
 
 use clap::{Parser, Subcommand};
 use directories::BaseDirs;
 use library::Library;
+use std::{error::Error, io, path::PathBuf, process::ExitCode};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -13,35 +17,55 @@ struct Options {
     /// 素材库目录，默认使用系统的本地应用数据目录
     #[arg(long, global = true, env = "NKG_RESA_DATA_DIR", value_name = "DIR")]
     data_dir: Option<PathBuf>,
-
-    /// 仅输出本次访问地址，不打开浏览器
-    #[arg(long)]
-    no_open: bool,
-
     #[command(subcommand)]
     command: Option<Operation>,
 }
 
 #[derive(Subcommand)]
 enum Operation {
-    /// 在名称、正文和类型中搜索，输出含本地文件路径的 JSON
+    /// 通过标准输入输出提供本地 MCP 工具
+    Mcp,
+    /// 搜索素材文字、分类、标签与画布，输出 JSON
     Search {
         /// 多个关键词用空格隔开
         #[arg(allow_hyphen_values = true)]
         query: String,
     },
-    /// 向标准输出写入全部条目和本地文件路径（JSON）
+    /// 输出全部条目和本地文件路径（JSON）
     Export,
 }
 
 fn main() -> ExitCode {
-    match run(Options::parse()) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("nkg-resa: {error}");
-            ExitCode::FAILURE
+    let parsed = Options::try_parse();
+    #[cfg(windows)]
+    if !matches!(
+        &parsed,
+        Ok(Options {
+            command: None | Some(Operation::Mcp),
+            ..
+        })
+    ) {
+        use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+        // A GUI executable has no console of its own. Keep inherited redirected handles.
+        unsafe {
+            AttachConsole(ATTACH_PARENT_PROCESS);
         }
     }
+    let options = parsed.unwrap_or_else(|e| e.exit());
+    let graphical = options.command.is_none();
+    if let Err(error) = run(options) {
+        if graphical {
+            rfd::MessageDialog::new()
+                .set_title("NKG Resa")
+                .set_level(rfd::MessageLevel::Error)
+                .set_description(error.to_string())
+                .show();
+        } else {
+            eprintln!("nkg-resa: {error}");
+        }
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
 }
 
 fn run(options: Options) -> Result<(), Box<dyn Error>> {
@@ -52,57 +76,16 @@ fn run(options: Options) -> Result<(), Box<dyn Error>> {
             .data_local_dir()
             .join("nkg-resa"),
     };
-    let library = Library::open(root)?;
+    let library = Library::open(root.clone())?;
     if let Some(command) = options.command {
         let query = match command {
             Operation::Search { query } => query,
             Operation::Export => String::new(),
+            Operation::Mcp => return Ok(mcp::serve(library)?),
         };
-        let mut out = io::BufWriter::new(io::stdout().lock());
-        library.write_json(&query, &mut out, true)?;
-        io::Write::flush(&mut out)?;
+        library.write_json(&query, io::stdout().lock())?;
     } else {
-        tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()?
-            .block_on(server::serve(library, !options.no_open))?;
+        desktop::launch(library, root)?;
     }
     Ok(())
-}
-
-fn launch(url: &str) -> io::Result<()> {
-    #[cfg(windows)]
-    if let Some(browser) = chromium_browser()
-        && std::process::Command::new(browser)
-            .arg(format!("--app={url}"))
-            .spawn()
-            .is_ok()
-    {
-        return Ok(());
-    }
-    open::that_detached(url)
-}
-
-// Honor the user's HTTP association. Never pass a registry command line to a shell.
-#[cfg(windows)]
-fn chromium_browser() -> Option<PathBuf> {
-    use winreg::{RegKey, enums::*};
-
-    let prog_id: String = RegKey::predef(HKEY_CURRENT_USER)
-        .open_subkey(
-            r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice",
-        )
-        .ok()?
-        .get_value("ProgId")
-        .ok()?;
-    let command: String = RegKey::predef(HKEY_CLASSES_ROOT)
-        .open_subkey(format!(r"{prog_id}\shell\open\command"))
-        .ok()?
-        .get_value("")
-        .ok()?;
-    let (exe, _) = command.trim_start().strip_prefix('"')?.split_once('"')?;
-    let path = PathBuf::from(exe);
-    let name = path.file_name()?.to_str()?.to_ascii_lowercase();
-    (path.is_absolute() && matches!(name.as_str(), "chrome.exe" | "msedge.exe" | "brave.exe"))
-        .then_some(path)
 }
