@@ -151,6 +151,17 @@ fn configure(ctx: &Context) {
         s.spacing.item_spacing = vec2(6., 6.);
         s.spacing.button_padding = vec2(9., 6.);
         s.spacing.interact_size.y = 28.;
+        s.spacing.scroll = egui::style::ScrollStyle {
+            floating_width: 4.,
+            bar_width: 7.,
+            handle_min_length: 24.,
+            dormant_handle_opacity: 0.34,
+            active_handle_opacity: 0.52,
+            interact_handle_opacity: 0.8,
+            active_background_opacity: 0.,
+            interact_background_opacity: 0.,
+            ..egui::style::ScrollStyle::floating()
+        };
         s.visuals.selection.bg_fill = Color32::from_rgb(110, 67, 48);
         s.visuals.selection.stroke = Stroke::new(1.0_f32, ACCENT);
         s.visuals.extreme_bg_color = Color32::from_rgb(26, 27, 33);

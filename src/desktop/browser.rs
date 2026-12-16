@@ -1043,8 +1043,34 @@ impl Desktop {
         }
         if ui.available_width() > 130. {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add(Slider::new(&mut self.browser.zoom, -50.0..=100.).show_value(false))
+                let range = -50.0..=100.;
+                let slider = ui
+                    .scope(|ui| {
+                        ui.set_opacity(0.);
+                        ui.add(
+                            Slider::new(&mut self.browser.zoom, range.clone())
+                                .handle_shape(egui::style::HandleShape::Circle)
+                                .show_value(false),
+                        )
+                    })
+                    .inner
                     .on_hover_text("缩略图大小");
+                if slider.drag_started() || slider.clicked() {
+                    slider.request_focus();
+                }
+                let rect = slider.rect;
+                // Match egui's circular slider travel while keeping the full hit area.
+                let travel = rect.x_range().shrink(rect.height() / 2.5);
+                let y = rect.center().y;
+                let x = remap_clamp(self.browser.zoom, range, travel.min..=travel.max);
+                let painter = ui.painter();
+                let alpha = if slider.has_focus() { 100 } else { 48 };
+                painter.hline(
+                    travel,
+                    y,
+                    Stroke::new(3.0_f32, Color32::from_white_alpha(alpha)),
+                );
+                painter.circle_filled(pos2(x, y), 5., ACCENT);
                 label(ui, glyph::GRID_FOUR);
             });
         }
