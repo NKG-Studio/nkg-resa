@@ -254,7 +254,7 @@ impl Desktop {
             let it = &e.card.item;
             let z = self.camera.zoom;
             if r.width() < 8. {
-                p.rect_filled(r, 1, MUTED);
+                p.rect_filled(r, RADIUS, MUTED);
                 continue;
             }
             let mut texture = None;
@@ -280,10 +280,9 @@ impl Desktop {
             }
             let active = selected == Some(i);
             let note = it.kind == "note";
-            let radius = (9. * z).min(16.) as u8;
             p.rect_filled(
                 r,
-                radius,
+                RADIUS,
                 if note {
                     Color32::from_rgb(60, 48, 42)
                 } else {
@@ -311,7 +310,7 @@ impl Desktop {
             }
             if let Some(id) = texture {
                 egui::Image::new((id, body.size()))
-                    .corner_radius(radius)
+                    .corner_radius(RADIUS)
                     .paint_at(ui, body);
             } else if note && z > 0.16 {
                 let pad = 13. * z;
@@ -348,7 +347,7 @@ impl Desktop {
             {
                 p.rect_stroke(
                     r.expand(3.),
-                    radius,
+                    RADIUS,
                     Stroke::new(2.0_f32, ACCENT),
                     StrokeKind::Outside,
                 );
@@ -356,11 +355,15 @@ impl Desktop {
             if active {
                 p.rect_stroke(
                     r.expand(2.),
-                    radius,
+                    RADIUS,
                     Stroke::new(1.5_f32, ACCENT),
                     StrokeKind::Outside,
                 );
-                p.rect_filled(Rect::from_center_size(r.max, Vec2::splat(11.)), 3, ACCENT);
+                p.rect_filled(
+                    Rect::from_center_size(r.max, Vec2::splat(11.)),
+                    RADIUS,
+                    ACCENT,
+                );
             }
         }
     }

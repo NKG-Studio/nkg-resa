@@ -1,6 +1,7 @@
 mod board;
 mod browser;
 mod chrome;
+mod frost;
 mod panels;
 mod workspace;
 
@@ -15,6 +16,9 @@ use egui_phosphor::regular as glyph;
 use panels::{glass, label, tool};
 use std::{collections::HashMap, path::PathBuf, sync::mpsc, time::Duration};
 
+const RADIUS: u8 = 5;
+const SIDEBAR: f32 = 200.;
+const INSPECTOR: f32 = 206.;
 const ACCENT: Color32 = Color32::from_rgb(255, 151, 95);
 const MUTED: Color32 = Color32::from_rgb(159, 163, 177);
 const INK: Color32 = Color32::from_rgb(23, 24, 29);
@@ -69,11 +73,11 @@ pub fn launch(library: Library, root: PathBuf) -> Result<(), Box<dyn std::error:
                 ColorImage::from_rgba_unmultiplied([width as usize, height as usize], &logo),
                 TextureOptions::LINEAR,
             );
-            let models = Models::new(
-                cc.wgpu_render_state
-                    .as_ref()
-                    .ok_or("未能初始化 GPU 渲染器")?,
-            );
+            let rs = cc
+                .wgpu_render_state
+                .as_ref()
+                .ok_or("未能初始化 GPU 渲染器")?;
+            let models = Models::new(rs);
             let mut app = Desktop {
                 root,
                 library,
@@ -90,6 +94,7 @@ pub fn launch(library: Library, root: PathBuf) -> Result<(), Box<dyn std::error:
                 text_dirty: false,
                 brand,
                 models,
+                frost: frost::Frost::new(rs),
                 pictures: Pictures::new(),
                 entries: cards.into_iter().map(Entry::new).collect(),
                 camera: Camera::default(),
@@ -154,12 +159,16 @@ fn configure(ctx: &Context) {
         s.visuals.widgets.hovered.weak_bg_fill = Color32::from_white_alpha(20);
         s.visuals.widgets.hovered.bg_stroke = Stroke::NONE;
         s.visuals.widgets.active.bg_stroke = Stroke::NONE;
+        s.visuals.window_corner_radius = RADIUS.into();
+        s.visuals.menu_corner_radius = RADIUS.into();
         for w in [
+            &mut s.visuals.widgets.noninteractive,
+            &mut s.visuals.widgets.open,
             &mut s.visuals.widgets.inactive,
             &mut s.visuals.widgets.hovered,
             &mut s.visuals.widgets.active,
         ] {
-            w.corner_radius = 8.into();
+            w.corner_radius = RADIUS.into();
         }
     });
 }
@@ -195,6 +204,7 @@ struct Desktop {
     brand: TextureHandle,
     pictures: Pictures,
     models: Models,
+    frost: frost::Frost,
     entries: Vec<Entry>,
     camera: Camera,
     fit: bool,
@@ -448,12 +458,12 @@ impl Desktop {
         let mut r = ctx.content_rect().shrink(28.);
         r.min.y += 36.;
         if !self.folded {
-            r.min.x += 256.;
+            r.min.x += SIDEBAR + 24.;
         }
         if self.selected.is_some() && self.inspector && r.width() > 560. {
-            r.max.x -= 268.;
+            r.max.x -= INSPECTOR + 24.;
         }
-        r.max.y -= 58.;
+        r.max.y -= 40.;
         r
     }
 }
@@ -481,14 +491,16 @@ impl eframe::App for Desktop {
                 self.import(ctx, dropped, self.camera.world(pos));
             }
         }
+        frost::background(ctx);
         if self.in_library {
             self.browser(ctx);
         } else {
             CentralPanel::default()
-                .frame(Frame::NONE.fill(INK))
+                .frame(Frame::NONE)
                 .show(ctx, |ui| self.board(ui));
         }
         self.panels(ctx);
+        self.frost.composite(ctx);
         chrome::resize(ctx);
         if self
             .pending

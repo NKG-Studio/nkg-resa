@@ -1,8 +1,8 @@
 use super::*;
 use std::collections::{BTreeSet, HashSet};
 
-const SURFACE: Color32 = Color32::from_rgb(32, 34, 41);
-const TILE: Color32 = Color32::from_rgb(39, 41, 49);
+const SURFACE: Color32 = Color32::from_rgba_premultiplied(14, 14, 14, 14);
+const TILE: Color32 = Color32::from_rgba_premultiplied(21, 21, 21, 21);
 const CHOSEN: Color32 = Color32::from_rgb(77, 54, 45);
 const KINDS: [&str; 5] = ["", "image", "model", "note", "file"];
 
@@ -157,10 +157,12 @@ impl Desktop {
             self.select_results(ctx);
         }
         TopBottomPanel::top("browser header")
-            .exact_height(58.)
+            .exact_height(48.)
             .frame(
                 Frame::NONE
-                    .fill(SURFACE)
+                    .fill(frost::TINT)
+                    .corner_radius(RADIUS)
+                    .stroke(Stroke::new(1.0_f32, frost::RIM))
                     .inner_margin(Margin::symmetric(15, 0)),
             )
             .show(ctx, |ui| {
@@ -174,10 +176,16 @@ impl Desktop {
                 .exact_width(if ctx.content_rect().width() < 900. {
                     176.
                 } else {
-                    216.
+                    194.
                 })
                 .resizable(false)
-                .frame(Frame::NONE.fill(SURFACE).inner_margin(10))
+                .frame(
+                    Frame::NONE
+                        .fill(frost::TINT)
+                        .corner_radius(RADIUS)
+                        .stroke(Stroke::new(1.0_f32, frost::RIM))
+                        .inner_margin(10),
+                )
                 .show(ctx, |ui| {
                     ScrollArea::vertical()
                         .id_salt("tree")
@@ -201,11 +209,11 @@ impl Desktop {
             self.apply_changes(ctx, &items.0, &changes);
         }
         CentralPanel::default()
-            .frame(Frame::NONE.fill(INK).inner_margin(14))
+            .frame(Frame::NONE.inner_margin(14))
             .show(ctx, |ui| {
                 let mut size = ui.available_size();
                 if self.selected.is_some() {
-                    size.x -= if self.inspector { 275. } else { 65. };
+                    size.x -= if self.inspector { INSPECTOR + 34. } else { 54. };
                 }
                 ui.allocate_ui(size, |ui| {
                     ui.horizontal(|ui| self.browser_filters(ui, ctx));
@@ -226,7 +234,7 @@ impl Desktop {
         {
             let p = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::new("drag assets")));
             let r = Rect::from_min_size(pos + vec2(15., 12.), vec2(150., 30.));
-            p.rect_filled(r, 7, CHOSEN);
+            p.rect_filled(r, RADIUS, CHOSEN);
             let op = if ctx.input(|i| i.modifiers.shift) {
                 "移动"
             } else {
@@ -263,12 +271,12 @@ impl Desktop {
             return;
         }
         ui.add_space(8.);
-        let width = (ui.available_width() - if wide { 408. } else { 354. }).clamp(112., 520.);
+        let width = (ui.available_width() - if wide { 408. } else { 354. }).clamp(112., 432.);
         let mut changed = false;
         Frame::NONE
-            .fill(INK)
+            .fill(Color32::from_black_alpha(66))
             .inner_margin(Margin::symmetric(9, 3))
-            .corner_radius(8)
+            .corner_radius(RADIUS)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
@@ -469,7 +477,7 @@ impl Desktop {
             let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 31.), Sense::click());
             if active || r.hovered() {
                 ui.painter()
-                    .rect_filled(rect, 6, if active { CHOSEN } else { TILE });
+                    .rect_filled(rect, RADIUS, if active { CHOSEN } else { TILE });
             }
             let color = if active { ACCENT } else { PAPER };
             ui.painter().text(
@@ -567,7 +575,7 @@ impl Desktop {
             if active || dropping || r.hovered() {
                 p.rect_filled(
                     rect,
-                    6,
+                    RADIUS,
                     if dropping {
                         ACCENT
                     } else if active {
@@ -838,7 +846,7 @@ impl Desktop {
         let body = Rect::from_min_max(rect.min + vec2(4., 4.), rect.max - vec2(4., 31.));
         p.rect_filled(
             rect,
-            10,
+            RADIUS,
             if active {
                 CHOSEN
             } else if r.hovered() {
@@ -849,7 +857,7 @@ impl Desktop {
         );
         p.rect_filled(
             body,
-            7,
+            RADIUS,
             if note {
                 Color32::from_rgb(65, 51, 43)
             } else {
@@ -871,7 +879,7 @@ impl Desktop {
                 let w = body.width().min(body.height() * aspect);
                 let size = vec2(w, w / aspect);
                 egui::Image::new((id, size))
-                    .corner_radius(6)
+                    .corner_radius(RADIUS)
                     .paint_at(ui, Rect::from_center_size(body.center(), size));
             }
             Ok(None) if note => clipped(
@@ -923,7 +931,19 @@ impl Desktop {
             );
         }
         if active {
-            p.rect_stroke(rect, 10, Stroke::new(1.5_f32, ACCENT), StrokeKind::Inside);
+            p.rect_stroke(
+                rect,
+                RADIUS,
+                Stroke::new(1.5_f32, ACCENT),
+                StrokeKind::Inside,
+            );
+        } else {
+            p.rect_stroke(
+                rect,
+                RADIUS,
+                Stroke::new(1.0_f32, Color32::from_white_alpha(23)),
+                StrokeKind::Inside,
+            );
         }
         if r.hovered() {
             ui.ctx().set_cursor_icon(CursorIcon::PointingHand);

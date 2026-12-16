@@ -2,15 +2,15 @@ use super::*;
 
 pub(super) fn glass() -> Frame {
     Frame::new()
-        .inner_margin(9)
-        .corner_radius(15)
-        .fill(Color32::from_rgba_unmultiplied(40, 42, 50, 238))
-        .stroke(Stroke::new(1.0_f32, Color32::from_white_alpha(27)))
+        .inner_margin(7)
+        .corner_radius(RADIUS)
+        .fill(frost::TINT)
+        .stroke(Stroke::new(1.0_f32, frost::RIM))
         .shadow(egui::epaint::Shadow {
             offset: [0, 6],
             blur: 22,
             spread: 0,
-            color: Color32::from_black_alpha(65),
+            color: Color32::from_black_alpha(46),
         })
 }
 fn float(name: &str, anchor: Align2, offset: Vec2) -> Area {
@@ -20,15 +20,28 @@ fn float(name: &str, anchor: Align2, offset: Vec2) -> Area {
         .fade_in(false)
         .order(Order::Middle)
 }
+fn strip(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
+    glass().inner_margin(4).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = 3.;
+        ui.spacing_mut().button_padding = vec2(5., 3.);
+        ui.horizontal(contents);
+    });
+}
 pub(super) fn tool(ui: &mut Ui, icon: &str, hint: &str, active: bool) -> bool {
     let b = Button::new(
         RichText::new(icon)
-            .size(20.)
+            .size(17.)
             .color(if active { INK } else { PAPER }),
     )
     .fill(if active { ACCENT } else { Color32::TRANSPARENT })
     .stroke(Stroke::NONE);
-    ui.add_sized([33., 33.], b).on_hover_text(hint).clicked()
+    ui.scope(|ui| {
+        ui.spacing_mut().button_padding = Vec2::splat(3.);
+        ui.add_sized([28., 28.], b)
+    })
+    .inner
+    .on_hover_text(hint)
+    .clicked()
 }
 pub(super) fn label(ui: &mut Ui, s: &str) {
     ui.label(RichText::new(s).color(MUTED).size(12.));
@@ -36,7 +49,7 @@ pub(super) fn label(ui: &mut Ui, s: &str) {
 
 impl Desktop {
     fn sidebar(&mut self, ctx: &Context) {
-        float("library", Align2::LEFT_TOP, vec2(16., 16.)).show(ctx, |ui| {
+        float("library", Align2::LEFT_TOP, vec2(12., 12.)).show(ctx, |ui| {
             glass().show(ui, |ui| {
                 if self.folded {
                     if tool(ui, glyph::SIDEBAR_SIMPLE, "展开素材库", false) {
@@ -44,16 +57,17 @@ impl Desktop {
                     }
                     return;
                 }
-                ui.set_width(228.);
+                ui.set_width(SIDEBAR);
+                ui.spacing_mut().item_spacing.y = 4.;
                 ui.horizontal(|ui| {
-                    ui.add(egui::Image::new((self.brand.id(), Vec2::splat(32.))));
+                    ui.add(egui::Image::new((self.brand.id(), Vec2::splat(26.))));
                     let name = self
                         .nodes
                         .iter()
                         .find(|n| n.id == self.board_id)
                         .map_or("画布", |n| n.name.as_str());
                     ui.add_sized(
-                        [135., 30.],
+                        [SIDEBAR - 70., 28.],
                         Label::new(RichText::new(name).strong().size(16.).color(PAPER)).truncate(),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -62,11 +76,10 @@ impl Desktop {
                         }
                     });
                 });
-                ui.add_space(4.);
                 Frame::new()
-                    .fill(INK)
-                    .inner_margin(Margin::symmetric(9, 3))
-                    .corner_radius(8)
+                    .fill(Color32::from_black_alpha(66))
+                    .inner_margin(Margin::symmetric(6, 1))
+                    .corner_radius(RADIUS)
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.label(
@@ -77,7 +90,7 @@ impl Desktop {
                             let search = ui.add(
                                 TextEdit::singleline(&mut self.query)
                                     .frame(false)
-                                    .desired_width(139.)
+                                    .desired_width(SIDEBAR - 82.)
                                     .hint_text("搜索素材"),
                             );
                             if self.focus_search {
@@ -105,7 +118,7 @@ impl Desktop {
                     });
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.;
-                    ui.spacing_mut().button_padding.x = 6.;
+                    ui.spacing_mut().button_padding.x = 4.;
                     for k in ["", "image", "model", "note", "file"] {
                         let name = if k.is_empty() {
                             "全部"
@@ -161,7 +174,7 @@ impl Desktop {
                                 if selected || response.hovered() {
                                     painter.rect_filled(
                                         rect,
-                                        7,
+                                        RADIUS,
                                         if selected {
                                             Color32::from_rgb(79, 59, 50)
                                         } else {
@@ -215,8 +228,8 @@ impl Desktop {
         });
     }
     fn inspector(&mut self, ctx: &Context, i: usize) {
-        let top = if self.in_library { 66. } else { 49. };
-        float("inspector", Align2::RIGHT_TOP, vec2(-16., top)).show(ctx, |ui| {
+        let top = if self.in_library { 58. } else { 48. };
+        float("inspector", Align2::RIGHT_TOP, vec2(-12., top)).show(ctx, |ui| {
             glass().show(ui, |ui| {
                 if !self.inspector {
                     if tool(ui, glyph::SLIDERS_HORIZONTAL, "展开属性", false) {
@@ -224,7 +237,7 @@ impl Desktop {
                     }
                     return;
                 }
-                ui.set_width(232.);
+                ui.set_width(INSPECTOR);
                 let mut download = false;
                 let card = &mut self.entries[i].card;
                 let it = &mut card.item;
@@ -257,7 +270,7 @@ impl Desktop {
                 let title = ui.add(
                     TextEdit::singleline(&mut it.name)
                         .id_salt((it.id, "name"))
-                        .desired_width(214.)
+                        .desired_width(INSPECTOR - 18.)
                         .margin(8),
                 );
                 label(
@@ -276,7 +289,7 @@ impl Desktop {
                             TextEdit::multiline(&mut it.text)
                                 .id_salt((it.id, "text"))
                                 .hint_text("添加内容或关键词")
-                                .desired_width(214.)
+                                .desired_width(INSPECTOR - 18.)
                                 .desired_rows(6)
                                 .margin(8),
                         )
@@ -340,35 +353,37 @@ impl Desktop {
     }
     fn deletion(&mut self, ctx: &Context, i: usize) {
         let it = &self.entries[i].card.item;
-        let modal = Modal::new(Id::new("delete")).show(ctx, |ui| {
-            ui.set_width(300.);
-            ui.heading(if self.in_library {
-                "删除素材？"
-            } else {
-                "从当前画布移除？"
-            });
-            ui.label(&it.name);
-            ui.label(if self.in_library {
-                "将从素材库和全部画布中删除，无法撤销。"
-            } else {
-                "素材库和其他画布不受影响。"
-            });
-            ui.add_space(8.);
-            ui.horizontal(|ui| {
-                if ui.button("取消").clicked() {
-                    ui.close();
-                }
-                ui.add(
-                    Button::new(
-                        RichText::new(if self.in_library { "删除" } else { "移除" })
-                            .color(Color32::WHITE),
+        let modal = Modal::new(Id::new("delete"))
+            .frame(glass().inner_margin(16))
+            .show(ctx, |ui| {
+                ui.set_width(300.);
+                ui.heading(if self.in_library {
+                    "删除素材？"
+                } else {
+                    "从当前画布移除？"
+                });
+                ui.label(&it.name);
+                ui.label(if self.in_library {
+                    "将从素材库和全部画布中删除，无法撤销。"
+                } else {
+                    "素材库和其他画布不受影响。"
+                });
+                ui.add_space(8.);
+                ui.horizontal(|ui| {
+                    if ui.button("取消").clicked() {
+                        ui.close();
+                    }
+                    ui.add(
+                        Button::new(
+                            RichText::new(if self.in_library { "删除" } else { "移除" })
+                                .color(Color32::WHITE),
+                        )
+                        .fill(Color32::from_rgb(182, 62, 54)),
                     )
-                    .fill(Color32::from_rgb(182, 62, 54)),
-                )
-                .clicked()
-            })
-            .inner
-        });
+                    .clicked()
+                })
+                .inner
+            });
         if modal.inner {
             self.confirm = false;
             let id = it.id;
@@ -396,72 +411,68 @@ impl Desktop {
         }
     }
     fn toolbar(&mut self, ctx: &Context) {
-        float("tools", Align2::CENTER_BOTTOM, vec2(0., -18.)).show(ctx, |ui| {
-            glass().show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    if ui.button("素材库").clicked() {
-                        self.switch(ctx, None);
-                        return;
-                    }
-                    ui.separator();
-                    if tool(ui, glyph::CURSOR, "选择  V", !self.pan && !self.linking) {
-                        self.pan = false;
-                        self.linking = false;
-                    }
-                    if tool(ui, glyph::HAND_PALM, "平移  H / 空格", self.pan) {
-                        self.pan = true;
-                        self.linking = false;
-                    }
-                    if tool(
-                        ui,
-                        glyph::ARROW_UP_RIGHT,
-                        "连线  L · 从一张卡片拖到另一张，右键断开",
-                        self.linking,
-                    ) {
-                        self.linking = !self.linking;
-                        self.pan = false;
-                    }
-                    ui.separator();
-                    if tool(ui, glyph::NOTE_PENCIL, "新建便签  N", false) {
-                        self.add_note(ctx, self.camera.world(self.workspace(ctx).center()));
-                    }
-                    if tool(ui, glyph::PLUS, "导入素材", false)
-                        && let Some(files) = rfd::FileDialog::new().pick_files()
-                    {
-                        self.import(ctx, files, self.camera.world(self.workspace(ctx).center()));
-                    }
-                })
+        float("tools", Align2::CENTER_BOTTOM, vec2(0., -12.)).show(ctx, |ui| {
+            strip(ui, |ui| {
+                if ui.button("素材库").clicked() {
+                    self.switch(ctx, None);
+                    return;
+                }
+                ui.separator();
+                if tool(ui, glyph::CURSOR, "选择  V", !self.pan && !self.linking) {
+                    self.pan = false;
+                    self.linking = false;
+                }
+                if tool(ui, glyph::HAND_PALM, "平移  H / 空格", self.pan) {
+                    self.pan = true;
+                    self.linking = false;
+                }
+                if tool(
+                    ui,
+                    glyph::ARROW_UP_RIGHT,
+                    "连线  L · 从一张卡片拖到另一张，右键断开",
+                    self.linking,
+                ) {
+                    self.linking = !self.linking;
+                    self.pan = false;
+                }
+                ui.separator();
+                if tool(ui, glyph::NOTE_PENCIL, "新建便签  N", false) {
+                    self.add_note(ctx, self.camera.world(self.workspace(ctx).center()));
+                }
+                if tool(ui, glyph::PLUS, "导入素材", false)
+                    && let Some(files) = rfd::FileDialog::new().pick_files()
+                {
+                    self.import(ctx, files, self.camera.world(self.workspace(ctx).center()));
+                }
             });
         });
-        float("zoom", Align2::RIGHT_BOTTOM, vec2(-16., -18.)).show(ctx, |ui| {
-            glass().show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    let center = self.workspace(ctx).center();
-                    let z = self.camera.zoom;
-                    if tool(ui, glyph::MINUS, "缩小", false) {
-                        self.camera.zoom_at(center, z / 1.25);
-                    }
-                    let percent = if z < 0.1 {
-                        format!("{:.1}%", z * 100.)
-                    } else {
-                        format!("{:.0}%", z * 100.)
-                    };
-                    if ui
-                        .add_sized([57., 33.], Button::new(percent))
-                        .on_hover_text("原始大小")
-                        .clicked()
-                    {
-                        self.camera.zoom_at(center, 1.);
-                    }
-                    if tool(ui, glyph::PLUS, "放大", false) {
-                        self.camera.zoom_at(center, z * 1.25);
-                    }
-                    ui.separator();
-                    if tool(ui, glyph::CORNERS_OUT, "适应全部  Ctrl+0", false) {
-                        self.fit = true;
-                        ctx.request_repaint();
-                    }
-                })
+        float("zoom", Align2::RIGHT_BOTTOM, vec2(-12., -12.)).show(ctx, |ui| {
+            strip(ui, |ui| {
+                let center = self.workspace(ctx).center();
+                let z = self.camera.zoom;
+                if tool(ui, glyph::MINUS, "缩小", false) {
+                    self.camera.zoom_at(center, z / 1.25);
+                }
+                let percent = if z < 0.1 {
+                    format!("{:.1}%", z * 100.)
+                } else {
+                    format!("{:.0}%", z * 100.)
+                };
+                if ui
+                    .add_sized([46., 28.], Button::new(percent))
+                    .on_hover_text("原始大小")
+                    .clicked()
+                {
+                    self.camera.zoom_at(center, 1.);
+                }
+                if tool(ui, glyph::PLUS, "放大", false) {
+                    self.camera.zoom_at(center, z * 1.25);
+                }
+                ui.separator();
+                if tool(ui, glyph::CORNERS_OUT, "适应全部  Ctrl+0", false) {
+                    self.fit = true;
+                    ctx.request_repaint();
+                }
             });
         });
     }

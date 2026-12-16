@@ -49,7 +49,7 @@ pub(super) fn drag_space(ui: &mut Ui) {
 }
 
 pub(super) fn board_controls(ctx: &Context, folded: bool) {
-    let width = ctx.content_rect().width() - if folded { 92. } else { 292. };
+    let width = ctx.content_rect().width() - if folded { 76. } else { SIDEBAR + 52. };
     Area::new(Id::new("window buttons"))
         .movable(false)
         .anchor(Align2::RIGHT_TOP, vec2(-12., 8.))
@@ -61,7 +61,6 @@ pub(super) fn board_controls(ctx: &Context, folded: bool) {
                 |ui| {
                     glass()
                         .inner_margin(Margin::symmetric(4, 2))
-                        .corner_radius(9)
                         .show(ui, controls);
                     drag_space(ui);
                 },
